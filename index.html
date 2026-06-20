@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🏫 우당탕탕 랜덤 자리 뽑기 - Classroom Seat Picker</title>
+  <!-- Google Fonts: Pretendard for clean Korean typography -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- html2canvas for image download -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- canvas-confetti for celebration -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- App Container -->
+  <div class="app-container">
+    
+    <!-- Sidebar / Settings Drawer -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <h1 class="logo">
+          <i data-lucide="school"></i>
+          <span>자리 뽑기</span>
+        </h1>
+        <button id="theme-toggle" class="icon-btn" title="테마 변경">
+          <i data-lucide="sun" class="sun-icon"></i>
+          <i data-lucide="moon" class="moon-icon"></i>
+        </button>
+      </div>
+
+      <div class="sidebar-content">
+        <!-- 1. Student Management Section -->
+        <section class="settings-section">
+          <h2 class="section-title">
+            <i data-lucide="users"></i>
+            <span>학생 명렬 관리</span>
+          </h2>
+          <div class="input-group">
+            <label for="student-textarea">이름 등록 (줄바꿈으로 구분)</label>
+            <textarea id="student-textarea" placeholder="홍길동&#10;이순신&#10;강감찬" rows="6"></textarea>
+          </div>
+          <div class="btn-row">
+            <button id="btn-save-students" class="btn primary-btn btn-sm">
+              <i data-lucide="save"></i> 등록
+            </button>
+            <button id="btn-clear-students" class="btn danger-btn btn-sm" title="모두 비우기">
+              <i data-lucide="trash-2"></i> 비우기
+            </button>
+          </div>
+          <div class="file-operations">
+            <button id="btn-import-csv" class="btn outline-btn btn-sm">
+              <i data-lucide="file-up"></i> 가져오기 (CSV)
+            </button>
+            <input type="file" id="csv-file-input" accept=".csv,.txt" style="display: none;">
+            <button id="btn-export-csv" class="btn outline-btn btn-sm">
+              <i data-lucide="file-down"></i> 내보내기 (CSV)
+            </button>
+          </div>
+
+          <!-- Student List with Exclusions -->
+          <div class="student-list-container">
+            <div class="student-list-header">
+              <span>학생 목록 (<span id="active-count">0</span>/<span id="total-count">0</span>명)</span>
+              <button id="btn-toggle-all-exclusions" class="link-btn">모두 선택</button>
+            </div>
+            <div class="student-list" id="student-list">
+              <!-- Dynamically populated -->
+              <p class="empty-state">학생을 등록해 주세요.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Grid & Layout Section -->
+        <section class="settings-section">
+          <h2 class="section-title">
+            <i data-lucide="grid"></i>
+            <span>교실 레이아웃 설정</span>
+          </h2>
+          <div class="grid-controls">
+            <div class="control-item">
+              <label for="input-cols">가로 칸 (열)</label>
+              <div class="number-input">
+                <button type="button" class="num-btn decrease" data-target="input-cols">-</button>
+                <input type="number" id="input-cols" value="6" min="1" max="12">
+                <button type="button" class="num-btn increase" data-target="input-cols">+</button>
+              </div>
+            </div>
+            <div class="control-item">
+              <label for="input-rows">세로 칸 (행)</label>
+              <div class="number-input">
+                <button type="button" class="num-btn decrease" data-target="input-rows">-</button>
+                <input type="number" id="input-rows" value="5" min="1" max="12">
+                <button type="button" class="num-btn increase" data-target="input-rows">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Layout Edit Modes -->
+          <div class="edit-modes-container">
+            <label class="edit-mode-option">
+              <input type="radio" name="layout-edit-mode" value="normal" checked>
+              <span class="mode-label">
+                <i data-lucide="mouse-pointer"></i> 기본 선택 (고정석 지정)
+              </span>
+            </label>
+            <label class="edit-mode-option">
+              <input type="radio" name="layout-edit-mode" value="aisle">
+              <span class="mode-label">
+                <i data-lucide="eraser"></i> 통로(빈 공간) 설정
+              </span>
+            </label>
+          </div>
+          
+          <div class="info-alert">
+            <i data-lucide="info"></i>
+            <span>통로 설정 모드에서 배치판의 칸을 클릭하면 빈 공간으로 제외됩니다.</span>
+          </div>
+        </section>
+      </div>
+
+      <div class="sidebar-footer">
+        <p class="version-info">우당탕탕 랜덤 자리 뽑기 v1.0.0</p>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Area -->
+    <main class="main-content">
+      
+      <!-- Top Bar controls -->
+      <header class="main-header">
+        <!-- Toggle button for sidebar on mobile -->
+        <button id="sidebar-toggle" class="sidebar-toggle-btn">
+          <i data-lucide="menu"></i>
+        </button>
+
+        <div class="mode-tabs">
+          <button class="mode-tab active" data-mode="instant">
+            <i data-lucide="zap"></i>
+            <span>즉시 배치</span>
+          </button>
+          <button class="mode-tab" data-mode="roulette">
+            <i data-lucide="disc"></i>
+            <span>룰렛 회전</span>
+          </button>
+          <button class="mode-tab" data-mode="card">
+            <i data-lucide="credit-card"></i>
+            <span>카드 뒤집기</span>
+          </button>
+          <button class="mode-tab" data-mode="box">
+            <i data-lucide="gift"></i>
+            <span>상자 뽑기</span>
+          </button>
+        </div>
+
+        <div class="header-actions">
+          <button id="btn-export-image" class="btn outline-btn">
+            <i data-lucide="image"></i> 이미지 저장
+          </button>
+          <button id="btn-print" class="btn outline-btn">
+            <i data-lucide="printer"></i> 인쇄
+          </button>
+        </div>
+      </header>
+
+      <!-- Interactive Classroom Board -->
+      <div class="board-container">
+        
+        <!-- Teacher Desk Indicator -->
+        <div class="teacher-desk-bar">
+          <div class="desk">
+            <span>칠판 / 교탁</span>
+          </div>
+        </div>
+
+        <!-- The Seat Grid -->
+        <div class="classroom-grid-wrapper">
+          <div id="classroom-grid" class="classroom-grid">
+            <!-- Dynamically populated by JS -->
+          </div>
+        </div>
+
+        <!-- Bottom Action Bar -->
+        <div class="action-bar">
+          <button id="btn-shuffle" class="btn primary-btn btn-lg pulse-animation">
+            <i data-lucide="shuffle"></i>
+            <span>자리 섞기 시작!</span>
+          </button>
+          <button id="btn-reset-seats" class="btn danger-btn btn-lg">
+            <i data-lucide="rotate-ccw"></i>
+            <span>배치 초기화</span>
+          </button>
+        </div>
+      </div>
+
+    </main>
+
+  </div>
+
+  <!-- Roulette Screen Overlay -->
+  <div id="roulette-overlay" class="fullscreen-overlay hidden">
+    <div class="overlay-card glassmorphism">
+      <button class="close-overlay-btn" id="btn-close-roulette">
+        <i data-lucide="x"></i>
+      </button>
+      <h2 class="overlay-title">🎯 실시간 룰렛 자리 배치</h2>
+      
+      <div class="roulette-body">
+        <div class="roulette-seat-indicator">
+          <span class="seat-label" id="roulette-current-seat">1열 1행</span> 자리에 배치될 학생은?
+        </div>
+        
+        <!-- Visual Roulette Spinner -->
+        <div class="spinner-container">
+          <div class="spinner-pointer"></div>
+          <div class="spinner-viewport">
+            <div class="spinner-track" id="spinner-track">
+              <!-- Filled Dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <div class="roulette-actions">
+          <button id="btn-start-roulette-spin" class="btn primary-btn btn-lg">
+            <i data-lucide="play"></i> 룰렛 돌리기
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lucky Draw Screen Overlay -->
+  <div id="box-overlay" class="fullscreen-overlay hidden">
+    <div class="overlay-card glassmorphism">
+      <button class="close-overlay-btn" id="btn-close-box">
+        <i data-lucide="x"></i>
+      </button>
+      <h2 class="overlay-title">🎁 선물 상자 자리 뽑기</h2>
+      <p class="overlay-subtitle">학생들이 나와서 원하는 상자를 클릭해 자리를 직접 뽑아보세요!</p>
+      
+      <div class="box-grid-container">
+        <div class="box-grid" id="box-grid">
+          <!-- Filled Dynamically -->
+        </div>
+      </div>
+
+      <div class="overlay-actions">
+        <button id="btn-auto-open-boxes" class="btn outline-btn">
+          <i data-lucide="wand2"></i> 모든 상자 자동 열기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
